@@ -18,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      HUGO_VERSION: 0.147.0 # Update to match your local Hugo version
+      HUGO_VERSION: latest
 
     steps:
       - name: Checkout repository
