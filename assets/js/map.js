@@ -1,4 +1,5 @@
-const geojson = "../markers.geojson";
+const mapContainer = document.getElementById("nq-map");
+const geojson = mapContainer?.dataset.geojsonUrl || "";
 let allGeoJsonData = null;
 
 // Initialize map

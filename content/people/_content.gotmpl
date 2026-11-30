@@ -1,15 +1,8 @@
 {{/* Fetch the JSON resource */}}
-{{ $data := dict }}
-{{ $path := "joined_data.json" }}
-{{ with resources.Get $path }}
-  {{ with . | transform.Unmarshal }}
-    {{ $data = . }}
-  {{ end }}
-{{ else }}
-  {{ errorf "Unable to get local resource %q" $path }}
-{{ end }}
 
-{{ range $data }}
+{{- $joinedData := partialCached "get-joined-data.html" "joined-data" -}}
+
+{{ range $joinedData }}
 
   {{ $name := index . "name in standard form" }}
   {{ $altname := index . "alternative name" }}

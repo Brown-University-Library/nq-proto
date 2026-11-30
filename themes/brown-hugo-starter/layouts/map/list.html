@@ -73,5 +73,11 @@
   </form>
 </nav>
 
-<div id="nq-map"></div>
+{{- $geojsonUrl := "" -}}
+{{- with resources.Get "data/markers.geojson" -}}
+  {{- $markers := . | fingerprint -}}
+  {{- $geojsonUrl = $markers.RelPermalink -}}
+{{- end -}}
+
+<div id="nq-map" data-geojson-url="{{ $geojsonUrl }}"></div>
 {{ end }}

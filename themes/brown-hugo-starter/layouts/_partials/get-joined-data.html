@@ -1,0 +1,87 @@
+{{/* Define the web addresses (URLs) for the Google Sheets CSV files. */}}
+{{- $articlesUrl := "https://docs.google.com/spreadsheets/d/e/2PACX-1vQUtTYXmYEd1gh6K9XhEp-q1Oo9qp-vThZsG1SyDj0zQXTaqeOWKJo8CNj9FmCVI5y3i2XP19EBDSPt/pub?gid=2073170733&single=true&output=csv" -}}
+{{- $contributorsUrl := "https://docs.google.com/spreadsheets/d/e/2PACX-1vQUtTYXmYEd1gh6K9XhEp-q1Oo9qp-vThZsG1SyDj0zQXTaqeOWKJo8CNj9FmCVI5y3i2XP19EBDSPt/pub?gid=0&single=true&output=csv" -}}
+
+{{/* Download the articles CSV file. Stop the build and show an error message if the download fails. Convert the CSV rows into a data map. */}}
+{{- $rawArticles := slice -}}
+{{- with try (resources.GetRemote $articlesUrl) -}}
+  {{- with .Err -}}
+    {{- errorf "Failed to fetch articles CSV: %s" . -}}
+  {{- else with .Value -}}
+    {{- $rawArticles = . | transform.Unmarshal (dict "targetType" "map") -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* Download the contributors CSV file. Stop the build and show an error message if the download fails. Convert the CSV rows into a data map. */}}
+{{- $rawContributors := slice -}}
+{{- with try (resources.GetRemote $contributorsUrl) -}}
+  {{- with .Err -}}
+    {{- errorf "Failed to fetch contributors CSV: %s" . -}}
+  {{- else with .Value -}}
+    {{- $rawContributors = . | transform.Unmarshal (dict "targetType" "map") -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* Clean each article record, create a unique author ID, and group articles by that ID. */}}
+{{- $articlesByAuthorId := dict -}}
+{{- range $rawArticles -}}
+  {{/* Replace text between percent signs (%text%) with HTML subscript tags (<sub>text</sub>). */}}
+  {{- $title := replaceRE `%([^_]+)%` `<sub>$1</sub>` (index . "title" | default "") -}}
+  {{- $article := merge . (dict "title" $title) -}}
+
+  {{/* Split the standardname field at each semicolon (;) to separate multiple authors. */}}
+  {{- range (split (index . "standardname" | default "") ";") -}}
+    {{- $cleanName := trim . " \t\n\r" -}}
+    {{- if ne $cleanName "" -}}
+      {{/* Create a 16-character SHA-256 hash ID from the clean author name. */}}
+      {{- $authorId := substr (sha256 $cleanName) 0 16 -}}
+      {{- $articleWithAuthor := merge $article (dict "standardname" $cleanName "authorId" $authorId) -}}
+
+      {{/* Add the article to the list for this author ID. */}}
+      {{- $existing := index $articlesByAuthorId $authorId | default slice -}}
+      {{- $articlesByAuthorId = merge $articlesByAuthorId (dict $authorId ($existing | append $articleWithAuthor)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* Clean each contributor record, create a unique author ID, and attach the matching articles. */}}
+{{- $joinedData := slice -}}
+{{- range $rawContributors -}}
+  {{- $contributor := . -}}
+
+  {{/* Replace custom text symbols with standard HTML tags in the biography and notes fields. */}}
+  {{/* Change _text_ to <em>text</em>, [label](url) to <a href="url">label</a>, and ^text^ to <mark>text</mark>. */}}
+  {{- $bio := replaceRE `_([^_]+)_` `<em>$1</em>` (index $contributor "biography" | default "") -}}
+  {{- $bio = replaceRE `\[([^\]]+)\]\(([^)]+)\)` `<a href="$2">$1</a>` $bio -}}
+  {{- $notes := replaceRE `\^([^\^]+)\^` `<mark>$1</mark>` (index $contributor "notes" | default "") -}}
+
+  {{/* Split the name field at each semicolon (;) to separate multiple contributors. */}}
+  {{- range (split (index $contributor "name in standard form" | default "") ";") -}}
+    {{- $cleanName := trim . " \t\n\r" -}}
+    {{- if ne $cleanName "" -}}
+      {{/* Create a 16-character SHA-256 hash ID that matches the article author ID. */}}
+      {{- $authorId := substr (sha256 $cleanName) 0 16 -}}
+
+      {{/* Find all articles that have this author ID. */}}
+      {{- $matchedArticles := index $articlesByAuthorId $authorId | default slice -}}
+
+      {{/* Save the cleaned fields, author ID, and matched articles into one contributor record. */}}
+      {{- $contributorRecord := merge $contributor (dict
+        "name in standard form" $cleanName
+        "biography" $bio
+        "notes" $notes
+        "authorId" $authorId
+        "articles" $matchedArticles
+      ) -}}
+      {{- $joinedData = $joinedData | append $contributorRecord -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* Format the merged data as JSON, add it to the Hugo asset pipeline, and write it to public/joined_data.json. */}}
+{{- $jsonString := $joinedData | jsonify (dict "indent" "  ") -}}
+{{- $jsonResource := resources.FromString "joined_data.json" $jsonString -}}
+{{- $_ := $jsonResource.Publish -}}
+
+{{/* Return the merged data to the template or content adapter that called this file. */}}
+{{- return $joinedData -}}
