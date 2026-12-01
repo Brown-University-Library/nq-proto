@@ -10,7 +10,7 @@
       <h2>People who used this pseudonym:</h2>
       <div>
         {{ range . }}
-          {{ $personPath := printf "/people/%s" .authorId }}
+          {{ $personPath := printf "/contributors/%s" .authorId }}
           {{ $personPage := site.GetPage $personPath }}
 
           <h3>    

@@ -1,5 +1,5 @@
 </main>
-{{ if and (.IsPage) (in (slice "people" "pseudonyms" "articles") .Type) }}
+{{ if and (.IsPage) (in (slice "contributors" "pseudonyms") .Type) }}
     {{ with .Parent }}
         <nav class="breadcrumb">
             <a href="{{ .RelPermalink }}">&larr; back to {{ .LinkTitle }}</a>

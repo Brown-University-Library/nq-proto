@@ -2,9 +2,9 @@
 {{- $currentSection := .Section -}}
 
 {{- range where .Pages "IsPage" true -}}
-  {{- if eq $currentSection "people" -}}
+  {{- if eq $currentSection "contributors" -}}
     {{- $countryVal := "" -}}
-    {{- with .Params.country -}}
+    {{- with .Params.countries -}}
       {{- if reflect.IsSlice . -}}
         {{- $countryVal = delimit . " " -}}
       {{- else -}}
