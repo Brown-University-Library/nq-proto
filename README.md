@@ -15,19 +15,26 @@ Design by Studio Rainwater.
 - browser testing, visual testing, accessibility testing
 - deal with symbols in Pseuds
 - map layout in mobile
+- rename and document theme
 
 # Process
 
-PI or deputee updates Google Sheets.
+## Data Entry (Google Sheets)
+1. PI or deputy updates the Articles and Contributors tabs in Google Sheets.
+2. Both tabs must remain published to the web as CSV (`File → Share → Publish to web`) so Hugo's remote fetch URLs stay active.
 
-## Locally:
+## Local Development
+A developer clones the repo (including theme submodules) and runs `make serve`, which runs a two-pass pipeline:
+1. **Pass 1 (`hugo --minify`):**
+   - `layouts/_partials/get-joined-data.html` fetches both remote CSVs, cleans text formatting, generates 16-character SHA-256 `authorId` hashes, joins articles to contributors, and writes `public/joined_data.json`.
+   - Content adapters (`content/**/_content.gotmpl`) generate individual Contributor and Pseudonym pages, and Hugo outputs `index.json` search indexes for Lunr.js.
+2. **GeoJSON Generation (`python3 scripts/convert_to_geojson.py`):**
+   - Reads `public/joined_data.json` and writes `assets/data/markers.geojson` (a gitignored build artifact).
+3. **Pass 2 (`hugo server`):**
+   - Starts the local dev server with `assets/data/markers.geojson` available in Hugo's asset pipeline. The map template fingerprints the file and passes its URL via `data-geojson-url` on `#nq-map` for `assets/js/map.js` (Leaflet) to fetch.
 
-A dev runs `make serve`, which triggers
-1. in `layouts/_partials/get-joined-data.html`, Hugo fetches the data, cleans it, joins the article and contributors tables, and creates a joined_data.json file in /public
-2. in _content.gotmpl files, Hugo builds individual Contributor and Pseudonym pages, which are indexed by `section.index.json` for lunr.js
-3. Python then builds the /assets/data/markers.geojson file from the joined_data.json, using `scripts/convert_to_geojson.py`
-4. Hugo then re-builds the site so the map has the generated geojson available.
+*(Note: Hugo caches remote CSV responses locally. To force a fresh fetch from Google Sheets, clear the cache or run with `--ignoreCache`.)*
 
 ## Deploying
-
-Pushing to main triggers a Github Action which does all of the above and deploys to Github Pages.
+- **Code changes:** Pushing to `main` triggers `.github/workflows/hugo.yml`, which runs the two-pass build (`hugo --minify` → `scripts/convert_to_geojson.py` → `hugo --minify`) and deploys `public/` to GitHub Pages.
+- **Spreadsheet-only changes:** Updating Google Sheets does not trigger GitHub Actions automatically. To publish new spreadsheet data without a code change, trigger the workflow manually via **GitHub → Actions → Build and Deploy Hugo Site → Run workflow** (`workflow_dispatch`).
