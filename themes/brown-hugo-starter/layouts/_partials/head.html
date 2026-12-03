@@ -10,6 +10,21 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css" integrity="sha512-NhSC1YmyruXifcj/KFRWoC561YpHpc5Jtzgvbuzx5VozKpWvQ+4nXhPdFgmx8xqexRcpAglTj9sIBWINXa8x5w==" crossorigin="anonymous" referrerpolicy="no-referrer">
 {{ partialCached "css.html" . }}
 
+<!-- map-specific, must come before so so document.addEventListener("map:filter", ...) is registered before SearchApp's initial eagerLoad fires onResults -->
+{{ if eq .Section "map" }}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script defer src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  {{ with resources.Get "js/map.js" }}
+    <script defer src="{{ .RelPermalink }}"></script>
+  {{ end }}
+  {{ with resources.Get "markers.geojson" }}
+    <link href="{{ .RelPermalink }}"/>
+  {{ end }}
+{{ end }}
+
 <!-- search scripts -->
 {{ if and (not .IsPage) (in (slice "contributors" "pseudonyms" "map") .Type) }}
   <script src="https://unpkg.com/lunr/lunr.js"></script>
@@ -37,19 +52,5 @@
   {{ end }}
 {{ end }}
 <!-- end search scripts-->
-
-{{ if eq .Section "map" }}
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script defer src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  {{ with resources.Get "js/map.js" }}
-    <script defer src="{{ .RelPermalink }}"></script>
-  {{ end }}
-  {{ with resources.Get "markers.geojson" }}
-    <link href="{{ .RelPermalink }}"/>
-  {{ end }}
-{{ end }}
 
 <script src="https://unpkg.com/papaparse@latest/papaparse.min.js"></script>

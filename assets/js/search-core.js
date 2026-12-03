@@ -474,10 +474,18 @@ export class HybridSearchEngine {
  * Manages DOM visibility of listing items, section headers, and ARIA live status regions.
  */
 export class ResultsRenderer {
-  /** @param {HTMLFormElement} searchForm */
-  constructor(searchForm) {
-    this.countContainer = this.#ensureContainer('count', searchForm);
-    this.termsContainer = this.#ensureContainer('terms', this.countContainer, 'search-summary-statement');
+  /**
+   * @param {HTMLFormElement} searchForm
+   * @param {boolean} [showCount=true]
+   * @param {boolean} [showTerms=true]
+   */
+  constructor(searchForm, showCount = true, showTerms = true) {
+    this.showCount = showCount;
+    this.showTerms = showTerms;
+    this.countContainer = showCount ? this.#ensureContainer('count', searchForm) : null;
+    this.termsContainer = showTerms
+      ? this.#ensureContainer('terms', this.countContainer || searchForm, 'search-summary-statement')
+      : null;
   }
 
   #ensureContainer(id, anchorEl, className = '') {
@@ -493,11 +501,13 @@ export class ResultsRenderer {
   }
 
   /**
-   * Updates the primary count heading inside `#count`.
+   * Updates the primary count heading inside `#count` (when `showCount` is enabled).
    * @param {number} count
    * @param {boolean} [isFiltered=false]
    */
   updateCount(count, isFiltered = false) {
+    if (!this.showCount || !this.countContainer) return;
+
     this.countContainer.innerHTML = '';
     const heading = document.createElement('h2');
     heading.className = 'search-results-count';
@@ -521,6 +531,7 @@ export class ResultsRenderer {
    * @param {Object} filterState
    */
   updateTermsSummary(count, filterState) {
+    if (!this.showTerms || !this.termsContainer) return;
     const termsStr = SearchUtils.formatSearchTerms(filterState);
     if (!termsStr) {
       this.termsContainer.innerHTML = '';
@@ -608,7 +619,7 @@ export class ResultsRenderer {
     });
 
     this.updateCount(listItems.length, false);
-    this.termsContainer.innerHTML = '';
+    if (this.termsContainer) this.termsContainer.innerHTML = '';
   }
 }
 
@@ -634,7 +645,6 @@ export class SearchApp {
 
   #init() {
     /* finds the search form on the page */
-
     this.form = document.getElementById(this.config.formId) || document.querySelector('form.search');
 
     if (!this.form) {
@@ -643,7 +653,11 @@ export class SearchApp {
     }
 
     this.engine = new HybridSearchEngine(this.config);
-    this.renderer = new ResultsRenderer(this.form);
+    this.renderer = new ResultsRenderer(
+      this.form,
+      this.config.showCount !== false,
+      this.config.showTerms !== false
+    );
     this.alphabetNav = new AlphabetNav('alphabet-select');
 
     this.sliders = (this.config.sliders || []).map((s) => ({
@@ -698,7 +712,7 @@ export class SearchApp {
   /**
    * Populates `<select>` dropdowns for facets configured with `populateSelect: true`.
    */
-#populateFacetSelects() {
+  #populateFacetSelects() {
     (this.config.facets || []).forEach((f) => {
       if (!f.populateSelect || !f.inputId) return;
 
@@ -845,7 +859,7 @@ export class SearchApp {
     if (this.config.onReset) {
       this.config.onReset(this.engine.rawData);
       this.renderer.updateCount(this.engine.rawData.length, false);
-      this.renderer.termsContainer.innerHTML = '';
+      if (this.renderer.termsContainer) this.renderer.termsContainer.innerHTML = '';
     } else {
       this.renderer.resetDomList();
     }
