@@ -308,6 +308,9 @@ body {
   }
 
   &.map {
+    #nq-map {
+      height: 70vh;
+    }
     @media screen and (min-width: 45rem) {
       grid-template-columns: repeat(6, 1fr);
       grid-template-rows: auto auto;
@@ -323,9 +326,7 @@ body {
         grid-area: filters;
         margin: 0;
       }
-
       #nq-map {
-        height: 90vh;
         grid-area: nq-map;
       }
     }

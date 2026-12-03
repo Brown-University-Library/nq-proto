@@ -3,18 +3,15 @@ Hugo site, using content adapters to take Google Sheets of NQ contributors and t
 ## Technologies:
 - Hugo
 - lunr.js
+- items.js
 - Leaflet
 
 Design by Studio Rainwater.
 
 ## To-dos:
-- make lunr.js into separate modules, document
 - figure out why lunr is being weird about names (e.g., "mary" and "brooks" should produce results that aren't appearing)
-- add undefined dates to all filters
-- map results &rarr; filtered list page
 - browser testing, visual testing, accessibility testing
 - deal with symbols in Pseuds
-- map layout in mobile
 - rename and document theme
 
 # Process
