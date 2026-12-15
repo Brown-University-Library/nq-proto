@@ -632,6 +632,7 @@ export class SearchApp {
   constructor(config) {
     this.config = config;
     this.selectsPopulated = false;
+    this.pendingSelectValues = {};
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => this.#init());
@@ -666,8 +667,11 @@ export class SearchApp {
 
     const domItems = document.querySelectorAll('.listing ul li');
     const urlIds = this.#getUrlIds();
+    const hasUrlFormFilters = this.#applyUrlParamsToForm();
 
-    if (urlIds.size > 0 && domItems.length > 0) {
+    if (hasUrlFormFilters) {
+      this.#runSearch();
+    } else if (urlIds.size > 0 && domItems.length > 0) {
       const filterState = {
         textQueries: {},
         facetLabels: { 'map cluster': [this.#formatClusterLabel(urlIds)] },
@@ -681,7 +685,7 @@ export class SearchApp {
     const needsEagerLoad =
       this.config.eagerLoad || (this.config.facets || []).some((f) => f.populateSelect);
 
-    if (needsEagerLoad) {
+    if (needsEagerLoad && !hasUrlFormFilters) {
       this.#loadAndPopulate().then(() => {
         if (domItems.length === 0) {
           this.renderer.updateCount(this.engine.rawData.length, false);
@@ -691,6 +695,46 @@ export class SearchApp {
         }
       });
     }
+  }
+
+  /**
+   * Pre-populates form controls (checkboxes and selects) from URL query parameters.
+   * Returns true if at least one control was activated from the URL.
+   * @returns {boolean}
+   */
+  #applyUrlParamsToForm() {
+    const params = new URLSearchParams(window.location.search);
+    let hasUrlFilters = false;
+
+    (this.config.facets || []).forEach((f) => {
+      const paramKey = f.paramName || f.summaryLabel || f.key;
+      const rawValues = params.getAll(paramKey);
+      if (rawValues.length === 0) return;
+
+      const values = rawValues
+        .flatMap((v) => v.split(','))
+        .map((v) => v.trim().toLowerCase())
+        .filter(Boolean);
+
+      if (values.length === 0) return;
+
+      if (f.selector) {
+        const baseSelector = f.selector.replace(/:checked\b/g, '');
+        const checkboxes = this.form.querySelectorAll(baseSelector);
+
+        checkboxes.forEach((cb) => {
+          if (values.includes(cb.value.trim().toLowerCase())) {
+            cb.checked = true;
+            hasUrlFilters = true;
+          }
+        });
+      } else if (f.inputId) {
+        this.pendingSelectValues[f.inputId] = rawValues[0].trim();
+        hasUrlFilters = true;
+      }
+    });
+
+    return hasUrlFilters;
   }
 
   /**
@@ -770,6 +814,11 @@ export class SearchApp {
         const label = f.showCounts ? `${key} (${doc_count})` : key;
         selectEl.appendChild(new Option(label, key));
       });
+
+      if (this.pendingSelectValues?.[f.inputId]) {
+        selectEl.value = this.pendingSelectValues[f.inputId];
+        delete this.pendingSelectValues[f.inputId];
+      }
     });
   }
 
@@ -866,6 +915,10 @@ export class SearchApp {
 
   async #handleSubmit(e) {
     e.preventDefault();
+    await this.#runSearch();
+  }
+
+  async #runSearch() {
     await this.#loadAndPopulate();
 
     const plan = this.#buildQueryPlan();
@@ -888,9 +941,17 @@ export class SearchApp {
 
   #handleReset() {
     const url = new URL(window.location.href);
-    if (url.searchParams.has('ids') || url.searchParams.has('bounds')) {
-      url.searchParams.delete('ids');
-      url.searchParams.delete('bounds');
+    const paramsToClear = ['ids', 'bounds', ...(this.config.facets || []).map((f) => f.paramName || f.summaryLabel || f.key)];
+    let changed = false;
+
+    paramsToClear.forEach((key) => {
+      if (url.searchParams.has(key)) {
+        url.searchParams.delete(key);
+        changed = true;
+      }
+    });
+
+    if (changed) {
       window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     }
 
