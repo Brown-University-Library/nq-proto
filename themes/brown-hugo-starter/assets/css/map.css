@@ -33,17 +33,17 @@
 
     &.cluster-btn-zoom {
       background-image: url("{{ $zoom.RelPermalink }}");
-      left: 1.5rem;
+      left: 1.25rem;
     }
 
     &.cluster-btn-url {
       background-image: url("{{ $results.RelPermalink }}");
-      right: 3.5rem;
+      right: 3rem;
     }
   }
   &.cluster-no-zoom {
     .cluster-btn.cluster-btn-url {
-      right: 4.25rem;
+      right: 3.75rem;
     }
   }
 }

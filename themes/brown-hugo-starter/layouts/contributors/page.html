@@ -49,7 +49,7 @@
 {{ with .GetTerms "gender" }}
   <h3 class="inline">Gender</h3>
   {{ range . }}
-    <p class="inline"><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></p>
+    <p class="inline"><a href="../?gender={{ .LinkTitle }}">{{ .LinkTitle }}</a></p>
   {{ end }}
 {{ end }}
 

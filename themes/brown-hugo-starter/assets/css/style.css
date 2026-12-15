@@ -10,6 +10,10 @@
   --teal: #27607d;
 }
 
+html {
+  font-size: min(max(1rem, 4vw), 18px);
+}
+
 /* reusable elements */
 .scoop {
   position: relative;
@@ -303,7 +307,7 @@ body {
   .listing {
     section {
       padding-bottom: 2rem;
-      border-bottom: solid 1px var(--main);
+      border-bottom: solid 2px var(--main);
     }
   }
 
@@ -543,7 +547,7 @@ footer {
 .fancy {
   list-style: none;
   li {
-    border-bottom: solid 1px gray;
+    border-bottom: solid 1px var(--main);
     padding: 2rem 1rem;
     break-inside: avoid;
     line-height: 2;
@@ -693,7 +697,7 @@ form.search {
     width: -webkit-fill-available;
     width: stretch;
     &[type="submit"] {
-        height: 34px;
+        height: 38px;
 
     }
     &[type="reset"] {
