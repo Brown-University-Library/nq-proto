@@ -465,7 +465,6 @@ export class HybridSearchEngine {
 /* ==========================================================================
    4. DOM RESULTS & STATUS RENDERER
    ========================================================================== */
-
 /**
  * Manages DOM visibility of listing items, section headers, and ARIA live status regions.
  */
@@ -482,6 +481,84 @@ export class ResultsRenderer {
     this.termsContainer = showTerms
       ? this.#ensureContainer('terms', this.countContainer || searchForm, 'search-summary-statement')
       : null;
+
+    // Identify two-column lists and monitor changes to their layout.
+    this.columnLists = document.querySelectorAll('.listing > section > ul.two-col.fancy');
+
+    if (this.columnLists.length) {
+      const refresh = () => this.#scheduleColumnEnds();
+
+      window.addEventListener('resize', refresh);
+      document.fonts?.ready.then(refresh);
+
+      // Calculate column ends on initial page load.
+      refresh();
+    }
+  }
+
+  /**
+   * Stores the pending animation frame request.
+   */
+  #columnFrame = null;
+
+  /**
+   * Schedules column-end detection for the next animation frame.
+   * Consolidates multiple requests into a single layout calculation.
+   */
+  #scheduleColumnEnds() {
+    if (!this.columnLists.length || this.#columnFrame !== null) return;
+
+    this.#columnFrame = requestAnimationFrame(() => {
+      this.#columnFrame = null;
+      this.#markColumnEnds();
+    });
+  }
+
+  /**
+   * Identifies the last visible list item in each CSS column
+   * and assigns it the "column-end" class.
+   *
+   * CSS balances columns according to rendered height, so the
+   * column break cannot reliably be calculated from item counts.
+   *
+   * All layout measurements are performed before changing classes
+   * to avoid repeated browser layout calculations.
+   */
+  #markColumnEnds() {
+    const ends = new Set();
+
+    // First pass: identify the last visible item in each column.
+    for (const list of this.columnLists) {
+      let previous = null;
+      let previousTop;
+
+      for (const item of list.children) {
+        const rect = item.getClientRects()[0];
+
+        // Skip filtered items and items inside hidden sections.
+        if (!rect) continue;
+
+        // A new column begins when the current item is above
+        // or level with the previous visible item.
+        // Equal tops occur when each column contains just one name.
+        if (previous && rect.top <= previousTop) {
+          ends.add(previous);
+        }
+
+        previous = item;
+        previousTop = rect.top;
+      }
+
+      // The final visible item always ends a column.
+      if (previous) ends.add(previous);
+    }
+
+    // Second pass: apply or remove the column-end class.
+    for (const list of this.columnLists) {
+      for (const item of list.children) {
+        item.classList.toggle('column-end', ends.has(item));
+      }
+    }
   }
 
   #ensureContainer(id, anchorEl, className = '') {
@@ -507,7 +584,6 @@ export class ResultsRenderer {
     this.countContainer.innerHTML = '';
     const heading = document.createElement('h2');
     heading.className = 'search-results-count';
-
     if (!isFiltered) {
       heading.textContent = count === 1 ? '1 item.' : `${count} items`;
     } else if (count === 0) {
@@ -534,7 +610,6 @@ export class ResultsRenderer {
       this.termsContainer.innerHTML = '';
       return;
     }
-
     const itemText = count === 1 ? 'item' : 'items';
     this.termsContainer.innerHTML = `<p class="summary-line">Your search for <strong>${termsStr}</strong> found <strong>${count}</strong> ${itemText}.</p>`;
   }
@@ -547,10 +622,11 @@ export class ResultsRenderer {
    */
   applyDomListFilter(matchingPaths, matchingIds, filterState) {
     const listItems = document.querySelectorAll('.listing ul li');
-    const sections = document.querySelectorAll('section[id^="letter-"], section.glossary-group, .listing');
+    const sections = document.querySelectorAll(
+      'section[id^="letter-"], section.glossary-group, .listing'
+    );
 
     let matchCount = 0;
-
     listItems.forEach((li) => {
       const isMatch = this.#itemMatches(li, matchingPaths, matchingIds);
       li.style.display = isMatch ? 'list-item' : 'none';
@@ -567,6 +643,9 @@ export class ResultsRenderer {
 
     this.updateCount(matchCount, true);
     this.updateTermsSummary(matchCount, filterState);
+
+    // Recalculate column ends after filtering.
+    this.#scheduleColumnEnds();
   }
 
   #itemMatches(li, matchingPaths, matchingIds) {
@@ -577,7 +656,6 @@ export class ResultsRenderer {
     const cleanHrefPath = SearchUtils.cleanPath(hrefUrl);
     const dataId = SearchUtils.extractId(dataUrl);
     const hrefId = SearchUtils.extractId(hrefUrl);
-
     if (
       (cleanDataPath && matchingPaths.has(cleanDataPath)) ||
       (cleanHrefPath && matchingPaths.has(cleanHrefPath)) ||
@@ -586,7 +664,6 @@ export class ResultsRenderer {
     ) {
       return true;
     }
-
     for (const path of matchingPaths) {
       if (
         (cleanDataPath && (cleanDataPath.endsWith(path) || path.endsWith(cleanDataPath))) ||
@@ -604,7 +681,9 @@ export class ResultsRenderer {
    */
   resetDomList() {
     const listItems = document.querySelectorAll('.listing ul li');
-    const sections = document.querySelectorAll('section[id^="letter-"], section.glossary-group, .listing');
+    const sections = document.querySelectorAll(
+      'section[id^="letter-"], section.glossary-group, .listing'
+    );
 
     listItems.forEach((li) => {
       li.style.display = '';
@@ -617,6 +696,9 @@ export class ResultsRenderer {
 
     this.updateCount(listItems.length, false);
     if (this.termsContainer) this.termsContainer.innerHTML = '';
+
+    // Recalculate column ends after restoring all results.
+    this.#scheduleColumnEnds();
   }
 }
 

@@ -879,3 +879,6 @@ button.help {
     font-style: italic;
   }
 }
+.listing > section > ul.fancy > li.column-end {
+    border-bottom-color: transparent;
+}
